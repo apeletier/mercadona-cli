@@ -24,6 +24,10 @@
 
 - [x] Authentication
 - [x] Show current account information
+- [x] Browse public catalogue categories
+- [x] Show product details
+- [x] Search catalogue products
+- [x] List/export category products as CSV
 - [x] Show current cart
 - [x] Add products to cart
 - [x] Remove products from cart
@@ -51,6 +55,7 @@ Usage:
 Available Commands:
   auth        Authentication
   cart        Manage cart
+  catalog     Browse public catalogue
   help        Help about any command
   order       Manage orders
 
@@ -58,6 +63,45 @@ Flags:
   -h, --help   help for mercadona-cli
 
 Use "mercadona [command] --help" for more information about a command.
+```
+
+### Catalogue commands
+
+Catalogue commands use Mercadona public endpoints and do not require authentication.
+
+Show top-level categories and their children:
+
+```shell
+$ mercadona catalog categories
+```
+
+Show a category endpoint as JSON:
+
+```shell
+$ mercadona catalog categories <category_id>
+```
+
+Show product details as JSON. Use `--summary` for a compact normalized shape:
+
+```shell
+$ mercadona catalog product <product_id>
+$ mercadona catalog product <product_id> --summary
+```
+
+Search products by text:
+
+```shell
+$ mercadona catalog search "tomate en rama" --limit 10
+$ mercadona catalog search "carne picada vacuno" --json
+```
+
+List/export products from one or more category ids:
+
+```shell
+$ mercadona catalog list 29
+$ mercadona catalog list 31 34 --csv
+$ mercadona catalog list 31 34 --output mercadona_pescado.csv
+$ mercadona catalog list 31 34 --kg-only
 ```
 
 ### Cart commands
