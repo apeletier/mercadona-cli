@@ -24,6 +24,9 @@
 
 - [x] Authentication
 - [x] Show current account information
+- [x] Show current cart
+- [x] Add products to cart
+- [x] Remove products from cart
 - [x] Make an order
 - [x] Get URL to modify latest active order
 
@@ -47,6 +50,7 @@ Usage:
 
 Available Commands:
   auth        Authentication
+  cart        Manage cart
   help        Help about any command
   order       Manage orders
 
@@ -54,6 +58,26 @@ Flags:
   -h, --help   help for mercadona-cli
 
 Use "mercadona [command] --help" for more information about a command.
+```
+
+### Cart commands
+
+Show the current cart:
+
+```shell
+$ mercadona cart show
+```
+
+Add a product to the cart. Quantity defaults to `1`:
+
+```shell
+$ mercadona cart add <product_id> [quantity]
+```
+
+Remove a product from the cart:
+
+```shell
+$ mercadona cart remove <product_id>
 ```
 
 ## Mercadona API reverse engineering

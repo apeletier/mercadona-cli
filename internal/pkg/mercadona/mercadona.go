@@ -59,6 +59,42 @@ type cartProductLine struct {
 	Quantity  int      `json:"quantity"`
 	Sources   []string `json:"sources"`
 }
+type MercadonaCart struct {
+	Id            string              `json:"id"`
+	Lines         []MercadonaCartLine `json:"lines"`
+	OpenOrderId   interface{}         `json:"open_order_id"`
+	ProductsCount int                 `json:"products_count"`
+	Summary       struct {
+		Total string `json:"total"`
+	} `json:"summary"`
+	Version int `json:"version"`
+}
+type MercadonaCartLine struct {
+	Product  MercadonaCartProduct `json:"product"`
+	Quantity float64              `json:"quantity"`
+	Sources  []string             `json:"sources"`
+	Version  int                  `json:"version"`
+}
+type MercadonaCartProduct struct {
+	DisplayName       string                     `json:"display_name"`
+	Id                string                     `json:"id"`
+	Packaging         string                     `json:"packaging"`
+	PriceInstructions MercadonaPriceInstructions `json:"price_instructions"`
+}
+type MercadonaPriceInstructions struct {
+	ReferenceFormat string  `json:"reference_format"`
+	ReferencePrice  string  `json:"reference_price"`
+	UnitPrice       string  `json:"unit_price"`
+	UnitSize        float64 `json:"unit_size"`
+	SizeFormat      string  `json:"size_format"`
+}
+
+type cartUpdateLine struct {
+	Version   int      `json:"version,omitempty"`
+	ProductId string   `json:"product_id"`
+	Quantity  float64  `json:"quantity"`
+	Sources   []string `json:"sources"`
+}
 
 func getMercadonaCLIAuthenticationDataPath() string {
 	dirname, err := os.UserHomeDir()
@@ -199,6 +235,107 @@ func addProductsToCart(cartId string, lines []cartProductLine) addProductToCartR
 	}
 
 	return result
+}
+
+func fetchCart() MercadonaCart {
+	assertAccessToken()
+
+	client := getAuthenticatedClient()
+	var result MercadonaCart
+	resp, err := client.R().SetResult(&result).Get(fmt.Sprintf("%s%s", apiBaseEndpoint, fmt.Sprintf("customers/%s/cart/", currentAccountAuthData.CustomerId)))
+	if err != nil {
+		log.Fatalf("fetchCart request error: %v", err)
+	}
+
+	if resp.StatusCode() != 200 {
+		log.Printf("fetchCart resp body: %s", string(resp.Body()))
+		log.Fatalf("fetchCart resp.StatusCode error: %v", resp.StatusCode())
+	}
+
+	return result
+}
+
+func updateCart(cart MercadonaCart, lines []cartUpdateLine) MercadonaCart {
+	reqBody, err := json.Marshal(map[string]interface{}{
+		"id":      cart.Id,
+		"version": cart.Version,
+		"lines":   lines,
+	})
+	if err != nil {
+		log.Fatalf("updateCart reqBody err: %v", err)
+	}
+
+	client := getAuthenticatedClient()
+	var result MercadonaCart
+	resp, err := client.R().SetResult(&result).SetHeader("Content-Type", "application/json").SetBody(bytes.NewBuffer(reqBody)).Put(fmt.Sprintf("%s%s", apiBaseEndpoint, fmt.Sprintf("customers/%s/cart/", currentAccountAuthData.CustomerId)))
+	if err != nil {
+		log.Fatalf("updateCart request error: %s", err)
+	}
+
+	if resp.StatusCode() != 200 {
+		log.Printf("updateCart resp body: %s", string(resp.Body()))
+		log.Fatalf("updateCart resp.StatusCode error: %v", resp.StatusCode())
+	}
+
+	return result
+}
+
+func cartLinesForUpdate(cart MercadonaCart) []cartUpdateLine {
+	var lines []cartUpdateLine
+	for _, line := range cart.Lines {
+		lines = append(lines, cartUpdateLine{
+			Version:   line.Version,
+			ProductId: line.Product.Id,
+			Quantity:  line.Quantity,
+			Sources:   line.Sources,
+		})
+	}
+	return lines
+}
+
+func Cart() MercadonaCart {
+	return fetchCart()
+}
+
+func AddProductToCart(productId string, quantity float64) MercadonaCart {
+	if quantity <= 0 {
+		log.Fatal("Quantity must be greater than zero")
+	}
+
+	cart := fetchCart()
+	lines := cartLinesForUpdate(cart)
+	found := false
+	for i, line := range lines {
+		if line.ProductId == productId {
+			lines[i].Quantity = line.Quantity + quantity
+			found = true
+			break
+		}
+	}
+	if !found {
+		lines = append(lines, cartUpdateLine{ProductId: productId, Quantity: quantity, Sources: make([]string, 0)})
+	}
+
+	return updateCart(cart, lines)
+}
+
+func RemoveProductFromCart(productId string) MercadonaCart {
+	cart := fetchCart()
+	var lines []cartUpdateLine
+	found := false
+	for _, line := range cartLinesForUpdate(cart) {
+		if line.ProductId == productId {
+			found = true
+			continue
+		}
+		lines = append(lines, line)
+	}
+
+	if !found {
+		log.Fatalf("Product %s is not in the cart", productId)
+	}
+
+	return updateCart(cart, lines)
 }
 
 func init() {
